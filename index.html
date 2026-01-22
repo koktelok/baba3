@@ -1,0 +1,974 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#ff86b7" />
+  <title>FájásStopper – vajúdási számláló</title>
+
+  <!-- PWA: Manifest (inline, JS tölti be blob URL-ként) -->
+  <link id="manifestLink" rel="manifest" />
+
+  <style>
+    :root{
+      --bg1:#fff0f7;
+      --bg2:#eaf6ff;
+      --card:#ffffffcc;
+      --ink:#1f2430;
+      --muted:#5e677a;
+      --accent:#ff4fa3;
+      --accent2:#6aa7ff;
+      --good:#2dbd6e;
+      --warn:#ffb020;
+      --danger:#ff4f6d;
+      --shadow: 0 14px 35px rgba(17,24,39,.12);
+      --radius: 18px;
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      color:var(--ink);
+      min-height:100vh;
+      background:
+        radial-gradient(1200px 700px at 15% 10%, rgba(255,79,163,.20), transparent 60%),
+        radial-gradient(1000px 600px at 85% 15%, rgba(106,167,255,.22), transparent 55%),
+        radial-gradient(900px 600px at 40% 95%, rgba(255,176,32,.16), transparent 55%),
+        linear-gradient(135deg, var(--bg1), var(--bg2));
+      overflow-x:hidden;
+    }
+
+    /* cuki háttér minta */
+    body::before{
+      content:"";
+      position:fixed;
+      inset:-30px;
+      pointer-events:none;
+      opacity:.12;
+      filter: blur(.2px);
+      background-image:
+        url('data:image/svg+xml;utf8,\
+        <svg xmlns="http://www.w3.org/2000/svg" width="220" height="220">\
+          <rect width="220" height="220" fill="none"/>\
+          <text x="18" y="60" font-size="34">⏱️</text>\
+          <text x="120" y="95" font-size="32">👶</text>\
+          <text x="60" y="165" font-size="34">💗</text>\
+          <text x="150" y="175" font-size="28">🌙</text>\
+        </svg>');
+      background-size: 220px 220px;
+      transform: rotate(-3deg);
+    }
+
+    header{
+      padding:20px 18px 10px;
+      max-width:980px;
+      margin:0 auto;
+    }
+
+    .title{display:flex;align-items:center;gap:12px;}
+    .logo{
+      width:46px;height:46px;
+      border-radius:14px;
+      display:grid;place-items:center;
+      background: linear-gradient(135deg, rgba(255,79,163,.95), rgba(106,167,255,.92));
+      box-shadow: 0 10px 20px rgba(255,79,163,.22);
+      color:white;
+      font-size:22px;
+    }
+
+    h1{margin:0;font-size:20px;line-height:1.2}
+    .subtitle{margin:4px 0 0;color:var(--muted);font-size:13px}
+
+    main{
+      max-width:980px;
+      margin:0 auto;
+      padding: 10px 18px 30px;
+      display:grid;
+      grid-template-columns: 1.05fr .95fr;
+      gap:14px;
+    }
+    @media (max-width: 900px){ main{grid-template-columns: 1fr;} }
+
+    .card{
+      background:var(--card);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,.7);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:16px;
+    }
+
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .spacer{flex:1}
+
+    .pill{
+      font-size:12px;
+      color:var(--muted);
+      background: rgba(31,36,48,.06);
+      padding:6px 10px;
+      border-radius: 999px;
+      border:1px solid rgba(31,36,48,.08);
+    }
+
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      padding:4px 10px;
+      border-radius:999px;
+      font-size:12px;
+      border:1px solid rgba(31,36,48,.10);
+      background: rgba(255,255,255,.60);
+      color: var(--muted);
+    }
+
+    .dot{width:8px;height:8px;border-radius:99px;display:inline-block}
+    .d-low{background: var(--warn)}
+    .d-med{background: var(--accent2)}
+    .d-high{background: var(--good)}
+
+    .big{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+      margin: 12px 0 14px;
+    }
+    .stat{
+      background: rgba(255,255,255,.65);
+      border:1px solid rgba(31,36,48,.10);
+      border-radius: 16px;
+      padding:12px;
+    }
+    .stat .label{font-size:12px;color:var(--muted)}
+    .stat .value{font-size:22px;font-weight:800;margin-top:4px;letter-spacing:-.2px}
+
+    .timerBox{
+      margin-top:10px;
+      background: rgba(255,255,255,.65);
+      border:1px solid rgba(31,36,48,.10);
+      border-radius: 16px;
+      padding:12px;
+    }
+    .timerRow{display:flex;align-items:baseline;gap:10px}
+    .timer{
+      font-size:38px;
+      font-weight:900;
+      letter-spacing:-.8px;
+    }
+    .timerHint{font-size:12px;color:var(--muted);margin-top:6px}
+
+    .btn{
+      appearance:none;
+      border:0;
+      border-radius: 16px;
+      padding: 14px 16px;
+      font-weight: 800;
+      cursor:pointer;
+      transition: transform .05s ease, filter .15s ease;
+      user-select:none;
+    }
+    .btn:active{transform: translateY(1px) scale(.995)}
+
+    .btn-primary{
+      width:100%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color:white;
+      box-shadow: 0 14px 26px rgba(255,79,163,.22);
+      font-size:16px;
+    }
+    .btn-stop{
+      width:100%;
+      background: linear-gradient(135deg, rgba(255,79,109,.95), rgba(255,176,32,.92));
+      color:white;
+      box-shadow: 0 14px 26px rgba(255,79,109,.20);
+      font-size:16px;
+    }
+    .btn-secondary{
+      background: rgba(31,36,48,.06);
+      color: var(--ink);
+      border:1px solid rgba(31,36,48,.10);
+      font-weight:700;
+    }
+    .btn-danger{
+      background: rgba(255,79,109,.12);
+      color: #a4142b;
+      border:1px solid rgba(255,79,109,.20);
+      font-weight:700;
+    }
+
+    label{font-size:12px;color:var(--muted);display:block;margin:10px 0 6px}
+    select{
+      width:100%;
+      padding: 11px 12px;
+      border-radius: 14px;
+      border:1px solid rgba(31,36,48,.12);
+      background: rgba(255,255,255,.75);
+      outline:none;
+      font: inherit;
+    }
+
+    .hr{height:1px;background:rgba(31,36,48,.08);margin:12px 0}
+
+    .table{
+      width:100%;
+      border-collapse: collapse;
+      overflow:hidden;
+      border-radius: 14px;
+      border:1px solid rgba(31,36,48,.10);
+      background: rgba(255,255,255,.65);
+    }
+    .table th, .table td{
+      padding: 10px 10px;
+      font-size: 13px;
+      border-bottom:1px solid rgba(31,36,48,.07);
+      text-align:left;
+      vertical-align:top;
+    }
+    .table th{color:var(--muted);font-weight:800}
+    .table tr:last-child td{border-bottom:0}
+    .tiny{font-size:12px;color:var(--muted);line-height:1.45}
+
+    .toast{
+      position:fixed;
+      left:50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      padding: 10px 12px;
+      border-radius: 999px;
+      background: rgba(31,36,48,.86);
+      color:white;
+      font-size: 13px;
+      opacity:0;
+      pointer-events:none;
+      transition: opacity .2s ease, transform .2s ease;
+      box-shadow: 0 14px 30px rgba(0,0,0,.20);
+    }
+    .toast.show{opacity:1; transform: translateX(-50%) translateY(-4px)}
+
+    .kbd{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255,255,255,.18);
+      border:1px solid rgba(255,255,255,.22);
+      color:white;
+      margin-left:6px;
+    }
+
+    .hintBox{
+      margin-top:10px;
+      padding:10px 12px;
+      border-radius:14px;
+      background: rgba(255,255,255,.65);
+      border:1px solid rgba(31,36,48,.10);
+    }
+
+    /* --- Timeline vizualizáció --- */
+    .timelineWrap{
+      margin-top:12px;
+      padding:12px;
+      border-radius:16px;
+      background: rgba(255,255,255,.65);
+      border:1px solid rgba(31,36,48,.10);
+    }
+
+    .timelineTop{
+      display:flex;
+      gap:10px;
+      align-items:end;
+      flex-wrap:wrap;
+      margin-bottom:10px;
+    }
+
+    .timelineTop .spacer{flex:1}
+    .timelineTop label{margin:0}
+
+    .timeline{
+      position:relative;
+      height:64px;
+      border-radius:14px;
+      border:1px solid rgba(31,36,48,.10);
+      background: rgba(255,255,255,.55);
+      overflow:hidden;
+    }
+
+    .timeline::before{
+      content:"";
+      position:absolute;
+      inset:0;
+      background: linear-gradient(to right, rgba(31,36,48,.06) 1px, transparent 1px);
+      background-size: 10% 100%;
+      pointer-events:none;
+    }
+
+    .tBar{
+      position:absolute;
+      top:10px;
+      height:44px;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,.55);
+      box-shadow: 0 10px 18px rgba(17,24,39,.10);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:12px;
+      font-weight:900;
+      color: rgba(255,255,255,.95);
+      text-shadow: 0 1px 2px rgba(0,0,0,.20);
+      padding:0 10px;
+      min-width:10px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+
+    .tLow{ background: linear-gradient(135deg, rgba(255,176,32,.95), rgba(255,79,163,.60)); }
+    .tMed{ background: linear-gradient(135deg, rgba(106,167,255,.95), rgba(255,79,163,.70)); }
+    .tHigh{ background: linear-gradient(135deg, rgba(45,189,110,.95), rgba(106,167,255,.70)); }
+    .tNone{ background: linear-gradient(135deg, rgba(110,120,140,.75), rgba(106,167,255,.55)); }
+
+    .tNow{
+      position:absolute;
+      top:0;
+      bottom:0;
+      width:2px;
+      right:0;
+      background: rgba(31,36,48,.28);
+    }
+
+    .tAxis{
+      display:flex;
+      justify-content:space-between;
+      margin-top:8px;
+      font-size:12px;
+      color:var(--muted);
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="title">
+      <div class="logo">⏱️</div>
+      <div>
+        <h1>FájásStopper – vajúdási számláló</h1>
+        <div class="subtitle">START → STOP. Mentés helyben. Mutatja a fájás hosszát és a szünetet is + timeline.</div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Stopper és rögzítés">
+      <div class="row">
+        <div class="pill" id="statusPill">Állapot: —</div>
+        <div class="spacer"></div>
+        <span class="badge" title="Az adatok csak ezen az eszközön, helyben (localStorage) tárolódnak.">🔒 Helyben tárolva</span>
+      </div>
+
+      <div class="big" aria-label="Gyors statok">
+        <div class="stat">
+          <div class="label">Utolsó fájás hossza</div>
+          <div class="value" id="lastDuration">—</div>
+        </div>
+        <div class="stat">
+          <div class="label">Utolsó szünet hossza</div>
+          <div class="value" id="lastGap">—</div>
+        </div>
+      </div>
+
+      <div class="timerBox" aria-label="Élő stopper">
+        <div class="timerRow">
+          <div class="timer" id="timerEl">00:00</div>
+          <div class="spacer"></div>
+          <span class="badge" id="phaseBadge">Készenlét</span>
+        </div>
+        <div class="timerHint">
+          Tipp: <b>Space</b> = START/STOP <span class="kbd">Space</span> &nbsp; • &nbsp; <b>U</b> = visszavonás <span class="kbd">U</span>
+        </div>
+      </div>
+
+      <label for="intensity">Erősség (opcionális, a mentett fájáshoz)</label>
+      <select id="intensity">
+        <option value="">— nincs megadva —</option>
+        <option value="low">Gyenge</option>
+        <option value="medium">Közepes</option>
+        <option value="high">Erős</option>
+      </select>
+
+      <div style="margin-top:12px">
+        <button class="btn btn-primary" id="startBtn">▶︎ Fájás START</button>
+        <button class="btn btn-stop" id="stopBtn" style="display:none">■ Fájás STOP</button>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button class="btn btn-secondary" id="undoBtn" title="Utolsó mentett fájás visszavonása">Visszavonás</button>
+        <button class="btn btn-danger" id="clearAllBtn" title="Minden adat törlése">Mindent töröl</button>
+        <div class="spacer"></div>
+        <button class="btn btn-secondary" id="exportBtn" title="Mentés / megosztás (JSON)">Export</button>
+      </div>
+
+      <div class="hintBox tiny">
+        Ez egy egyszerű időmérő/napló. Ha aggódsz vagy bármilyen riasztó jel van, kövessétek a szülésznő/orvos instrukcióit.
+      </div>
+    </section>
+
+    <section class="card" aria-label="Napló és timeline">
+      <div class="row" style="margin-bottom:10px">
+        <div class="pill" id="entriesPill">Bejegyzések: 0</div>
+        <div class="spacer"></div>
+        <div class="pill" id="summaryPill">Átlagos szünet: —</div>
+      </div>
+
+      <div class="timelineWrap" aria-label="Timeline">
+        <div class="timelineTop">
+          <div class="pill" id="timelinePill">Timeline: —</div>
+          <div class="spacer"></div>
+          <div style="min-width:210px">
+            <label for="vizWindow">Ablak</label>
+            <select id="vizWindow">
+              <option value="60">Utóbbi 60 perc</option>
+              <option value="120" selected>Utóbbi 2 óra</option>
+              <option value="240">Utóbbi 4 óra</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="timeline" id="timeline">
+          <div class="tNow" title="Most"></div>
+        </div>
+
+        <div class="tAxis">
+          <div id="axisStart">—</div>
+          <div id="axisEnd">—</div>
+        </div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div style="max-height: 520px; overflow:auto; border-radius:14px">
+        <table class="table" aria-label="Fájások listája">
+          <thead>
+            <tr>
+              <th style="width:92px">Kezd</th>
+              <th style="width:92px">Vég</th>
+              <th style="width:110px">Fájás</th>
+              <th style="width:120px">Szünet</th>
+              <th>Erősség</th>
+              <th style="width:110px">Művelet</th>
+            </tr>
+          </thead>
+          <tbody id="logBody">
+            <tr><td colspan="6" class="tiny">Még nincs mentett fájás.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="tiny" style="margin-top:10px">
+        PWA tipp iPhone-on: Safari → Megosztás → <b>„Hozzáadás a Főképernyőhöz”</b>. Utána úgy viselkedik, mint egy app.
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /***********************
+     * Adatmodell (localStorage)
+     ***********************/
+    const STORAGE_KEY = 'fajasstopper.v1';
+
+    /**
+     * data = {
+     *   events: [
+     *     { id, startTs, endTs, startTime, endTime, durationMs, gapMs, intensity }
+     *   ],
+     *   ongoing: { startTs } | null
+     * }
+     */
+    function loadData(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return { events: [], ongoing: null };
+        const parsed = JSON.parse(raw);
+        if(!parsed || typeof parsed !== 'object') return { events: [], ongoing: null };
+        if(!Array.isArray(parsed.events)) parsed.events = [];
+        if(!('ongoing' in parsed)) parsed.ongoing = null;
+        return parsed;
+      }catch(e){
+        return { events: [], ongoing: null };
+      }
+    }
+    function saveData(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+    function pad2(n){ return String(n).padStart(2,'0'); }
+
+    function timeStrFromTs(ts){
+      const d = new Date(ts);
+      return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+
+    function formatDuration(ms){
+      if(ms == null || isNaN(ms)) return '—';
+      const s = Math.max(0, Math.round(ms/1000));
+      const mm = Math.floor(s/60);
+      const ss = s % 60;
+      if(mm >= 60){
+        const hh = Math.floor(mm/60);
+        const m2 = mm % 60;
+        return `${pad2(hh)}:${pad2(m2)}:${pad2(ss)}`;
+      }
+      return `${pad2(mm)}:${pad2(ss)}`;
+    }
+
+    function intensityLabel(v){
+      if(v==='low') return 'Gyenge';
+      if(v==='medium') return 'Közepes';
+      if(v==='high') return 'Erős';
+      return '—';
+    }
+    function intensityBadge(v){
+      if(v==='low') return `<span class="badge"><span class="dot d-low"></span> Gyenge</span>`;
+      if(v==='medium') return `<span class="badge"><span class="dot d-med"></span> Közepes</span>`;
+      if(v==='high') return `<span class="badge"><span class="dot d-high"></span> Erős</span>`;
+      return `<span class="badge">—</span>`;
+    }
+
+    function avgGapMs(){
+      const gaps = data.events.map(e=>e.gapMs).filter(v => typeof v === 'number' && v >= 0);
+      if(gaps.length === 0) return null;
+      return gaps.reduce((a,b)=>a+b,0) / gaps.length;
+    }
+
+    /***********************
+     * UI elemek
+     ***********************/
+    const statusPill = document.getElementById('statusPill');
+    const phaseBadge = document.getElementById('phaseBadge');
+    const timerEl = document.getElementById('timerEl');
+
+    const lastDurationEl = document.getElementById('lastDuration');
+    const lastGapEl = document.getElementById('lastGap');
+
+    const intensitySel = document.getElementById('intensity');
+
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+
+    const undoBtn = document.getElementById('undoBtn');
+    const clearAllBtn = document.getElementById('clearAllBtn');
+    const exportBtn = document.getElementById('exportBtn');
+
+    const entriesPill = document.getElementById('entriesPill');
+    const summaryPill = document.getElementById('summaryPill');
+
+    const logBody = document.getElementById('logBody');
+    const toast = document.getElementById('toast');
+
+    // timeline UI
+    const vizWindow = document.getElementById('vizWindow');
+    const timeline = document.getElementById('timeline');
+    const timelinePill = document.getElementById('timelinePill');
+    const axisStart = document.getElementById('axisStart');
+    const axisEnd = document.getElementById('axisEnd');
+
+    let data = loadData();
+    let timerTick = null;
+    let lastSavedId = null;
+
+    function showToast(msg){
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(()=>toast.classList.remove('show'), 1400);
+    }
+
+    function setPhase(isOngoing){
+      if(isOngoing){
+        statusPill.textContent = `Állapot: Fájás fut`;
+        phaseBadge.textContent = 'Fájás';
+        startBtn.style.display = 'none';
+        stopBtn.style.display = '';
+      } else {
+        statusPill.textContent = `Állapot: Készenlét`;
+        phaseBadge.textContent = 'Készenlét';
+        startBtn.style.display = '';
+        stopBtn.style.display = 'none';
+      }
+    }
+
+    function startTimerLoop(){
+      if(timerTick) return;
+      timerTick = setInterval(()=>{
+        if(!data.ongoing || !data.ongoing.startTs){
+          timerEl.textContent = '00:00';
+          return;
+        }
+        const ms = Date.now() - data.ongoing.startTs;
+        timerEl.textContent = formatDuration(ms);
+        renderTimeline(); // élő frissítés a timeline-hoz is
+      }, 200);
+    }
+
+    function stopTimerLoop(){
+      if(timerTick){
+        clearInterval(timerTick);
+        timerTick = null;
+      }
+    }
+
+    function barClass(intensity){
+      if(intensity === 'low') return 'tBar tLow';
+      if(intensity === 'medium') return 'tBar tMed';
+      if(intensity === 'high') return 'tBar tHigh';
+      return 'tBar tNone';
+    }
+
+    function renderTimeline(){
+      const windowMin = Number(vizWindow.value || 120);
+      const now = Date.now();
+      const start = now - windowMin * 60_000;
+
+      timelinePill.textContent = `Timeline: utóbbi ${windowMin} perc`;
+      axisStart.textContent = timeStrFromTs(start);
+      axisEnd.textContent = timeStrFromTs(now);
+
+      // töröljük a sávokat (a "most" vonalat meghagyjuk)
+      timeline.querySelectorAll('.tBar').forEach(el => el.remove());
+
+      // events + (ha fut) ongoing is
+      const items = data.events.map(e => ({
+        startTs: e.startTs,
+        endTs: e.endTs,
+        intensity: e.intensity,
+        label: formatDuration(e.durationMs)
+      }));
+
+      if(data.ongoing && data.ongoing.startTs){
+        const dur = Date.now() - data.ongoing.startTs;
+        items.push({
+          startTs: data.ongoing.startTs,
+          endTs: Date.now(),
+          intensity: intensitySel.value || '',
+          label: formatDuration(dur)
+        });
+      }
+
+      const total = now - start;
+      if(total <= 0) return;
+
+      // csak ami belelóghat az ablakba
+      const visible = items
+        .map(it => {
+          const s = Math.max(it.startTs, start);
+          const e = Math.min(it.endTs, now);
+          return (e > s) ? { ...it, s, e } : null;
+        })
+        .filter(Boolean);
+
+      visible.forEach(it => {
+        const leftPct = ((it.s - start) / total) * 100;
+        const widthPct = ((it.e - it.s) / total) * 100;
+
+        const div = document.createElement('div');
+        div.className = barClass(it.intensity);
+        div.style.left = `${leftPct}%`;
+        div.style.width = `${Math.max(widthPct, 1)}%`;
+        div.title = `Kezd: ${timeStrFromTs(it.startTs)} | Vég: ${timeStrFromTs(it.endTs)} | Hossz: ${it.label}`;
+
+        if(widthPct > 8){
+          div.textContent = it.label;
+        } else {
+          div.textContent = '';
+        }
+
+        timeline.appendChild(div);
+      });
+    }
+
+    function render(){
+      const last = data.events.length ? data.events[data.events.length-1] : null;
+
+      lastDurationEl.textContent = last ? formatDuration(last.durationMs) : '—';
+      lastGapEl.textContent = (last && typeof last.gapMs === 'number') ? formatDuration(last.gapMs) : '—';
+
+      entriesPill.textContent = `Bejegyzések: ${data.events.length}`;
+      const ag = avgGapMs();
+      summaryPill.textContent = `Átlagos szünet: ${ag == null ? '—' : formatDuration(ag)}`;
+
+      // napló
+      if(data.events.length === 0){
+        logBody.innerHTML = `<tr><td colspan="6" class="tiny">Még nincs mentett fájás.</td></tr>`;
+      } else {
+        const rows = data.events
+          .slice()
+          .reverse()
+          .map((e, revIdx) => {
+            const idx = data.events.length - 1 - revIdx;
+            return `
+              <tr>
+                <td><b>${e.startTime}</b></td>
+                <td><b>${e.endTime}</b></td>
+                <td><b>${formatDuration(e.durationMs)}</b></td>
+                <td>${(typeof e.gapMs === 'number') ? formatDuration(e.gapMs) : '—'}</td>
+                <td>${intensityBadge(e.intensity)}</td>
+                <td>
+                  <button class="btn btn-danger" style="padding:8px 10px;border-radius:12px" data-del="${idx}">Törlés</button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        logBody.innerHTML = rows;
+
+        logBody.querySelectorAll('[data-del]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const index = Number(btn.getAttribute('data-del'));
+            if(index>=0 && index < data.events.length){
+              const removed = data.events.splice(index,1)[0];
+              saveData();
+              showToast('Törölve');
+              if(removed && removed.id === lastSavedId) lastSavedId = null;
+              render();
+            }
+          });
+        });
+      }
+
+      const isOngoing = !!(data.ongoing && data.ongoing.startTs);
+      setPhase(isOngoing);
+
+      undoBtn.disabled = !(lastSavedId && data.events.some(e=>e.id===lastSavedId));
+      undoBtn.style.opacity = undoBtn.disabled ? .55 : 1;
+
+      if(isOngoing){
+        startTimerLoop();
+      } else {
+        timerEl.textContent = '00:00';
+        stopTimerLoop();
+      }
+
+      renderTimeline();
+    }
+
+    /***********************
+     * Logika: START / STOP
+     ***********************/
+    function startContraction(){
+      if(data.ongoing && data.ongoing.startTs){
+        showToast('Már fut a fájás');
+        return;
+      }
+      data.ongoing = { startTs: Date.now() };
+      saveData();
+      try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){}
+      showToast('START');
+      render();
+    }
+
+    function stopContraction(){
+      if(!data.ongoing || !data.ongoing.startTs){
+        showToast('Nincs futó fájás');
+        return;
+      }
+
+      const startTs = data.ongoing.startTs;
+      const endTs = Date.now();
+      const durationMs = Math.max(0, endTs - startTs);
+
+      // szünet = előző fájás vége -> mostani fájás kezdete
+      let gapMs = null;
+      const prev = data.events.length ? data.events[data.events.length-1] : null;
+      if(prev && typeof prev.endTs === 'number'){
+        gapMs = Math.max(0, startTs - prev.endTs);
+      }
+
+      const intensity = intensitySel.value || '';
+      const ev = {
+        id: `${startTs}-${Math.random().toString(16).slice(2)}`,
+        startTs, endTs,
+        startTime: timeStrFromTs(startTs),
+        endTime: timeStrFromTs(endTs),
+        durationMs,
+        gapMs,
+        intensity
+      };
+
+      data.events.push(ev);
+      lastSavedId = ev.id;
+      data.ongoing = null;
+      saveData();
+
+      try{ if(navigator.vibrate) navigator.vibrate([20,40,20]); }catch(e){}
+      showToast(intensity ? `STOP (${intensityLabel(intensity)})` : 'STOP');
+      render();
+    }
+
+    /***********************
+     * Események
+     ***********************/
+    startBtn.addEventListener('click', startContraction);
+    stopBtn.addEventListener('click', stopContraction);
+
+    // Space = start/stop (ha nem inputban vagy)
+    window.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      const inInput = ['input','select','textarea','button'].includes(tag);
+      if(inInput) return;
+
+      if(e.code === 'Space'){
+        e.preventDefault();
+        if(data.ongoing && data.ongoing.startTs) stopContraction();
+        else startContraction();
+      }
+
+      if(e.code === 'KeyU'){
+        e.preventDefault();
+        undoLast();
+      }
+    });
+
+    function undoLast(){
+      if(!lastSavedId) return;
+      const idx = data.events.findIndex(e=>e.id===lastSavedId);
+      if(idx === -1) return;
+      data.events.splice(idx,1);
+      saveData();
+      showToast('Visszavonva');
+      lastSavedId = null;
+      render();
+    }
+
+    undoBtn.addEventListener('click', undoLast);
+
+    clearAllBtn.addEventListener('click', () => {
+      const running = (data.ongoing && data.ongoing.startTs) ? ' (futó fájás is törlődik!)' : '';
+      const ok = confirm(`Biztos törlöd az összes mentett bejegyzést?${running}`);
+      if(!ok) return;
+      data = { events: [], ongoing: null };
+      lastSavedId = null;
+      saveData();
+      showToast('Minden törölve');
+      render();
+    });
+
+    exportBtn.addEventListener('click', async () => {
+      const json = JSON.stringify(data, null, 2);
+
+      try{
+        const blob = new Blob([json], { type: 'application/json' });
+        const file = new File([blob], `fajasstopper-export.json`, { type: 'application/json' });
+        if(navigator.canShare && navigator.canShare({ files: [file] })){
+          await navigator.share({
+            title: 'FájásStopper export',
+            text: 'Vajúdási fájás napló export (JSON).',
+            files: [file]
+          });
+          return;
+        }
+      } catch(e) {}
+
+      try{
+        await navigator.clipboard.writeText(json);
+        showToast('Export a vágólapra másolva');
+      }catch(e){
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `fajasstopper-export.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+    });
+
+    vizWindow.addEventListener('change', renderTimeline);
+
+    /***********************
+     * PWA: manifest + service worker (offline)
+     ***********************/
+    (function setupPWA(){
+      const iconSVG = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">
+          <defs>
+            <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ff4fa3"/>
+              <stop offset="1" stop-color="#6aa7ff"/>
+            </linearGradient>
+          </defs>
+          <rect width="512" height="512" rx="120" fill="url(#g)"/>
+          <text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" font-size="240">⏱️</text>
+        </svg>
+      `.trim();
+
+      const svgToDataUrl = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+
+      const manifest = {
+        name: 'FájásStopper – vajúdási számláló',
+        short_name: 'FájásStopper',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#fff0f7',
+        theme_color: '#ff86b7',
+        icons: [
+          { src: svgToDataUrl(iconSVG), sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const manifestUrl = URL.createObjectURL(manifestBlob);
+      document.getElementById('manifestLink').setAttribute('href', manifestUrl);
+
+      if('serviceWorker' in navigator){
+        const swCode = `
+          const CACHE = 'fajasstopper-cache-v1';
+          self.addEventListener('install', (event) => {
+            event.waitUntil((async () => {
+              const cache = await caches.open(CACHE);
+              try { await cache.addAll(['./']); } catch(e) {}
+              self.skipWaiting();
+            })());
+          });
+
+          self.addEventListener('activate', (event) => {
+            event.waitUntil((async () => {
+              const keys = await caches.keys();
+              await Promise.all(keys.map(k => k !== CACHE ? caches.delete(k) : Promise.resolve()));
+              self.clients.claim();
+            })());
+          });
+
+          self.addEventListener('fetch', (event) => {
+            event.respondWith((async () => {
+              const req = event.request;
+              const url = new URL(req.url);
+              if(req.method !== 'GET' || url.origin !== location.origin){
+                return fetch(req);
+              }
+              const cache = await caches.open(CACHE);
+              const cached = await cache.match(req);
+              if(cached) return cached;
+              try {
+                const fresh = await fetch(req);
+                cache.put(req, fresh.clone());
+                return fresh;
+              } catch(e){
+                return cache.match('./');
+              }
+            })());
+          });
+        `.trim();
+
+        const swBlob = new Blob([swCode], { type: 'text/javascript' });
+        const swUrl = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swUrl).catch(()=>{});
+      }
+    })();
+
+    // init
+    render();
+  </script>
+</body>
+</html>
